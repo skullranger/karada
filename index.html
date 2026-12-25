@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Karada Track · PLN UP3 Ciputat</title>
 <meta name="description" content="Catat hasil timbangan OMRON HBF-375 tiap minggu. Data pribadi, hanya untuk Anda.">
 <meta name="theme-color" content="#07111d">
@@ -15,8 +15,10 @@
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#07111d;color:#eaf4ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-  body{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-  #app{flex:1;width:100%;border:0;display:block;background:#07111d}
+  body{overflow:hidden}
+  /* Bingkai aplikasi mengikuti layar yang benar-benar terlihat, tidak memakai satuan vh. */
+  #app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;border:0;display:block;background:#07111d}
+  body.with-install #app{top:57px;height:calc(100% - 57px)}
   #splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#07111d;transition:opacity .3s}
   #splash.hide{opacity:0;pointer-events:none}
   #splash img{width:84px;height:84px;border-radius:20px}
@@ -24,7 +26,7 @@
   #splash span{font-size:14px;color:#9cb4c9}
   #slow{font-size:13px;color:#9cb4c9;text-align:center;max-width:280px}
   #slow a{color:#2bb8ff}
-  #install{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0f1d30;border-bottom:1px solid #23405f;font-size:14px}
+  #install{position:fixed;top:0;left:0;right:0;z-index:4;height:57px;display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0f1d30;border-bottom:1px solid #23405f;font-size:14px}
   #install span{flex:1}
   #install button{min-height:40px;border-radius:10px;border:0;font:inherit;font-weight:700;cursor:pointer}
   #install-go{padding:0 14px;background:#2bb8ff;color:#04263d}
@@ -76,18 +78,19 @@
     window.addEventListener('beforeinstallprompt', function (event) {
       event.preventDefault();
       deferred = event;
-      if (!installed && !dismissed) document.getElementById('install').hidden = false;
+      if (!installed && !dismissed) { document.getElementById('install').hidden = false; document.body.classList.add('with-install'); }
     });
     document.getElementById('install-go').addEventListener('click', function () {
       if (!deferred) return;
       deferred.prompt();
-      deferred.userChoice.finally(function () { deferred = null; document.getElementById('install').hidden = true; });
+      deferred.userChoice.finally(function () { deferred = null; document.getElementById('install').hidden = true; document.body.classList.remove('with-install'); });
     });
     document.getElementById('install-x').addEventListener('click', function () {
       document.getElementById('install').hidden = true;
+      document.body.classList.remove('with-install');
       try { localStorage.setItem('karada-install-x', '1'); } catch (e) {}
     });
-    window.addEventListener('appinstalled', function () { document.getElementById('install').hidden = true; });
+    window.addEventListener('appinstalled', function () { document.getElementById('install').hidden = true; document.body.classList.remove('with-install'); });
   })();
 </script>
 </body>

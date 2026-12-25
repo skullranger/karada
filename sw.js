@@ -1,6 +1,6 @@
 // Service worker sederhana: hanya menyimpan halaman pembuka dan ikon.
 // Data Karada Track tetap diambil langsung dari Google, tidak disimpan di sini.
-const CACHE = 'karada-v2';
+const CACHE = 'karada-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './favicon.png',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
