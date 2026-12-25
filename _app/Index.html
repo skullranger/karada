@@ -560,6 +560,18 @@ h1,h2,h3,legend,.brand-name strong,.page-head h1,.big,.kcal,.ind .val,.sum-weigh
   .k-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,.95fr);grid-template-areas:"c1 c2 c3" "c1 c2 ind"}
   .k-ind .ind-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* v27: pengaturan WhatsApp di Panel pengelola */
+.wa-grid{display:grid;gap:12px;margin-top:10px}
+.secret-row{display:flex;gap:8px}
+.secret-row input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.3px}
+.secret-row input::placeholder{font-family:"Noto Sans",system-ui,sans-serif;letter-spacing:0}
+.secret-row .icon-btn{width:46px;height:46px;flex:none}
+.secret-row .icon-btn[aria-pressed="true"]{color:var(--brand);border-color:var(--brand)}
+.wa-actions .btn{width:100%}
+.wa-test{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.wa-test .btn{min-height:46px}
+@media(min-width:720px){.wa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wa-wide{grid-column:1/-1}.wa-actions .btn{width:auto;min-width:220px}}
 #hero-focus{display:none}
 #trend-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
 #trend-chips button{flex:none}
@@ -979,6 +991,20 @@ h1,h2,h3,legend,.brand-name strong,.page-head h1,.big,.kcal,.ind .val,.sum-weigh
           <h2>Pengingat otomatis</h2>
           <p class="sub" id="admin-remind"></p>
           <button class="btn sm" type="button" id="admin-trigger" style="margin-top:10px">Aktifkan jadwal pengingat</button>
+        </div>
+        <div class="card" id="wa-card">
+          <div class="card-head"><div><h2>WhatsApp · Pingmoji</h2><p class="sub" id="wa-status">Kunci API untuk mengirim pengingat WA.</p></div></div>
+          <form id="wa-form" class="wa-grid" novalidate autocomplete="off">
+            <div class="field"><label for="wa-api">API Key</label><div class="secret-row"><input id="wa-api" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64" placeholder="Kosongkan bila tetap"><button class="icon-btn" type="button" data-reveal="wa-api" aria-label="Tampilkan API Key" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><small class="hint" id="wa-api-now"></small></div>
+            <div class="field"><label for="wa-number">Number Key</label><div class="secret-row"><input id="wa-number" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64" placeholder="Kosongkan bila tetap"><button class="icon-btn" type="button" data-reveal="wa-number" aria-label="Tampilkan Number Key" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><small class="hint" id="wa-number-now"></small></div>
+            <div class="field wa-wide"><label for="wa-base">Base URL</label><input id="wa-base" type="url" inputmode="url" spellcheck="false" autocapitalize="off" maxlength="120" placeholder="https://api.pingmoji.com/v1"></div>
+            <div class="wa-wide wa-actions"><button class="btn primary" type="submit" id="wa-save">Simpan pengaturan WA</button></div>
+          </form>
+          <div class="wa-test">
+            <div class="field"><label for="wa-phone">Uji kirim ke nomor</label><input id="wa-phone" type="tel" inputmode="tel" maxlength="20" placeholder="Contoh 081234567890"></div>
+            <button class="btn" type="button" id="wa-test">Kirim uji coba</button>
+          </div>
+          <p class="small muted" style="margin-top:10px">Ambil kunci di dashboard Pingmoji → API Key. Kunci disimpan di tab CONFIG spreadsheet dan tidak pernah ditampilkan utuh di aplikasi.</p>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>Daftar pegawai</h2><p class="sub">Diurutkan dari yang paling perlu perhatian</p></div></div>
@@ -2291,7 +2317,7 @@ async function begin() {
 
 /* Umpan balik saat menyimpan: tombol berputar, garis biru di atas layar, dan pesan bila lebih dari 6 detik. */
 const BUSY_LABEL = { save: 'Menyimpan…', profile: 'Menyimpan…', plan: 'Menyimpan…', reminder: 'Menyimpan…', checkin: 'Menyimpan…',
-  delete: 'Menghapus…', clear: 'Menghapus…', plan_clear: 'Menghapus…', reminder_test: 'Mengirim…', admin: 'Memuat…', admin_trigger: 'Memasang…' };
+  delete: 'Menghapus…', clear: 'Menghapus…', plan_clear: 'Menghapus…', reminder_test: 'Mengirim…', admin: 'Memuat…', admin_trigger: 'Memasang…', admin_wa: 'Menyimpan…', admin_wa_test: 'Mengirim…' };
 const busyBar = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'busy-bar' }));
 busyBar.setAttribute('aria-hidden', 'true');
 let writing = false;
@@ -3120,6 +3146,7 @@ function renderAdmin() {
     (a.lastRun ? ' Terakhir berjalan ' + a.lastRun + '.' : '');
   $('#admin-trigger').hidden = a.trigger && a.trigger15;
   $('#admin-trigger').textContent = a.trigger ? 'Perbarui jadwal' : 'Aktifkan jadwal';
+  renderWaConfig();
   const list = $('#admin-list');
   list.replaceChildren();
   const rows = adminFilter === 'flag' ? a.list.filter(p => p.flags.length) : a.list;
@@ -3142,6 +3169,47 @@ function renderAdmin() {
     list.appendChild(box);
   }
 }
+
+/* v27: pengaturan WhatsApp (Pingmoji) dari Panel pengelola */
+function renderWaConfig() {
+  const w = adminData && adminData.wa;
+  if (!w) return;
+  $('#wa-api-now').textContent = w.apiKey ? 'Tersimpan: ' + w.apiKey : 'Belum diisi';
+  $('#wa-number-now').textContent = w.numberKey ? 'Tersimpan: ' + w.numberKey : 'Belum diisi';
+  if (document.activeElement !== $('#wa-base')) $('#wa-base').value = w.baseUrl || '';
+  $('#wa-status').textContent = w.apiKey && w.numberKey ? 'Sudah dikonfigurasi. Isi kolom hanya bila ingin mengganti kunci.' : 'Belum lengkap. Isi API Key dan Number Key agar pengingat WA bisa terkirim.';
+  if (!$('#wa-phone').value && reminder && reminder.phone) $('#wa-phone').value = reminder.phone;
+}
+$$('[data-reveal]').forEach(btn => btn.addEventListener('click', () => {
+  const input = document.getElementById(btn.dataset.reveal);
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', String(show));
+}));
+$('#wa-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const payload = { apiKey: $('#wa-api').value.trim(), numberKey: $('#wa-number').value.trim(), baseUrl: $('#wa-base').value.trim() };
+  const sameBase = (payload.baseUrl || '') === ((adminData && adminData.wa && adminData.wa.baseUrl) || '');
+  if (!payload.apiKey && !payload.numberKey && sameBase) { toast('Belum ada yang diubah.'); return; }
+  if (sameBase) payload.baseUrl = '';
+  void perform('admin_wa', payload, $('#wa-save'), result => {
+    adminData = result.admin;
+    $('#wa-api').value = '';
+    $('#wa-number').value = '';
+    $$('[data-reveal]').forEach(btn => { document.getElementById(btn.dataset.reveal).type = 'password'; btn.setAttribute('aria-pressed', 'false'); });
+    renderAdmin();
+    toast('Pengaturan WhatsApp tersimpan.');
+  });
+});
+$('#wa-test').addEventListener('click', event => {
+  const phone = $('#wa-phone').value.trim();
+  if (!phone) { toast('Isi nomor tujuan uji coba.'); $('#wa-phone').focus(); return; }
+  void perform('admin_wa_test', { phone }, event.currentTarget, result => {
+    adminData = result.admin;
+    renderAdmin();
+    toast(result.waTest === 'WA OK' ? 'Uji coba terkirim. Cek WhatsApp di nomor tujuan.' : result.waTest);
+  });
+});
 $('#admin-open').addEventListener('click', event => { changeTab('admin'); loadAdmin('admin', event.currentTarget); });
 $('#admin-refresh').addEventListener('click', event => loadAdmin('admin', event.currentTarget));
 $('#admin-trigger').addEventListener('click', event => loadAdmin('admin_trigger', event.currentTarget));

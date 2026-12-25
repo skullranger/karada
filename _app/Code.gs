@@ -125,7 +125,7 @@ function karada(action, token, payload) {
     if (!validSecret_(token)) throw new KaradaError(SESSION_ERROR);
     const cache = CacheService.getScriptCache();
     const key = sessionKey_(token);
-    const readOnly = action === 'load' || action === 'admin' || action === 'logout';
+    const readOnly = action === 'load' || action === 'admin' || action === 'admin_wa_test' || action === 'logout';
     let ctx = null;
     const body = function () {
       if (action === 'logout') {
@@ -224,6 +224,19 @@ function karada(action, token, payload) {
         if (!isAdmin_(db, session.email)) throw new KaradaError('Menu ini khusus pengelola.');
         if (action === 'admin_trigger') installReminderTrigger_();
         return adminOverview_(db);
+      } else if (action === 'admin_wa') {
+        if (!isAdmin_(db, session.email)) throw new KaradaError('Menu ini khusus pengelola.');
+        saveWaConfig_(db, payload || {});
+        return adminOverview_(db);
+      } else if (action === 'admin_wa_test') {
+        if (!isAdmin_(db, session.email)) throw new KaradaError('Menu ini khusus pengelola.');
+        const phone = normalizePhone_(payload && payload.phone);
+        if (!phone) throw new KaradaError('Nomor tujuan tidak valid. Contoh 081234567890.');
+        const cache = CacheService.getScriptCache();
+        if (cache.get('wat:' + session.owner)) throw new KaradaError('Tunggu 30 detik sebelum mengirim uji coba lagi.');
+        cache.put('wat:' + session.owner, '1', 30);
+        const status = sendWatzap_(db, phone, 'Uji coba Karada Track PLN UP3 Ciputat: koneksi WhatsApp berhasil. Pesan ini dikirim dari Panel pengelola.');
+        return Object.assign(adminOverview_(db), { waTest: status });
       } else if (action === 'delete') {
         const date = date_(payload && payload.date);
         const record = records.find(item => item.values[1] === date);
@@ -895,6 +908,43 @@ function pasangJadwalPengingat() {
   return 'Jadwal pengingat aktif (setiap 15 menit).';
 }
 
+/* ===== Pengaturan WhatsApp dari Panel pengelola =====
+   Kunci disimpan di tab CONFIG. Aplikasi hanya menerima 4 karakter terakhir, tidak pernah kunci utuh. */
+const WA_KEY_RE_ = /^[A-Za-z0-9_-]{6,64}$/;
+const WA_BASE_RE_ = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[A-Za-z0-9._-]+)*$/;
+function maskKey_(value) {
+  const text = String(value || '');
+  return text ? '••••' + text.slice(-4) : '';
+}
+function waConfigPublic_(db) {
+  return {
+    apiKey: maskKey_(cfg_(db, 'WATZAP_API_KEY')),
+    numberKey: cfg_(db, 'WATZAP_NUMBER_KEY') === 'ALL' ? 'ALL' : maskKey_(cfg_(db, 'WATZAP_NUMBER_KEY')),
+    baseUrl: cfg_(db, 'WATZAP_BASE_URL') || ''
+  };
+}
+function saveWaConfig_(db, input) {
+  const apiKey = String(input.apiKey || '').trim();
+  const numberKey = String(input.numberKey || '').trim();
+  const baseUrl = String(input.baseUrl || '').trim().replace(/\/+$/, '');
+  if (apiKey && !WA_KEY_RE_.test(apiKey)) throw new KaradaError('API Key tidak valid. Salin ulang dari halaman API Key Pingmoji.');
+  if (numberKey && numberKey !== 'ALL' && !WA_KEY_RE_.test(numberKey)) throw new KaradaError('Number Key tidak valid. Salin ulang dari halaman API Key Pingmoji, atau isi ALL.');
+  if (baseUrl && !WA_BASE_RE_.test(baseUrl)) throw new KaradaError('Base URL tidak valid. Contoh https://api.pingmoji.com/v1');
+  const updates = { WATZAP_API_KEY: apiKey, WATZAP_NUMBER_KEY: numberKey, WATZAP_BASE_URL: baseUrl };
+  if (!Object.values(updates).some(Boolean)) throw new KaradaError('Belum ada yang diubah.');
+  const sheet = configTable_(db);
+  const keys = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues().map(r => r[0].trim());
+  Object.keys(updates).forEach(key => {
+    if (!updates[key]) return;
+    const index = keys.indexOf(key);
+    if (index < 0) return;
+    sheet.getRange(index + 2, 2).setNumberFormat('@').setValue(updates[key]);
+  });
+  SpreadsheetApp.flush();
+  CacheService.getScriptCache().remove('config:v1');
+  configCache_ = null;
+}
+
 /* ===== Admin ===== */
 function isAdmin_(db, email) {
   const list = cfg_(db, 'ADMIN_EMAILS') || DEFAULT_ADMINS;
@@ -1012,6 +1062,7 @@ function adminOverview_(db) {
         reminders: list.filter(p => p.reminder && p.reminder.channel !== 'off').length
       },
       watzap: !!(cfg_(db, 'WATZAP_API_KEY') && cfg_(db, 'WATZAP_NUMBER_KEY')),
+      wa: waConfigPublic_(db),
       paused: !/^(TRUE|YA|1|AKTIF)$/i.test(cfg_(db, 'PENGINGAT_AKTIF') || 'TRUE'),
       trigger: ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'kirimPengingatMingguan'),
       trigger15: PropertiesService.getScriptProperties().getProperty('REMINDER_TRIGGER') === '15m',
