@@ -3,11 +3,11 @@
   "short_name": "Karada",
   "description": "Catat hasil timbangan OMRON HBF-375 tiap minggu.",
   "id": "./",
-  "start_url": "./?app=1",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#14213D",
-  "theme_color": "#14213D",
+  "background_color": "#07111d",
+  "theme_color": "#07111d",
   "lang": "id",
   "icons": [
     {
