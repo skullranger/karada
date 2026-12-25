@@ -2154,7 +2154,7 @@ function updateAgePreview() {
 /* ===== Navigasi ===== */
 function changeTab(tab) {
   $$('.section').forEach(s => s.classList.toggle('active', s.id === tab));
-  const navTab = tab === 'bagian' ? 'kondisi' : tab;
+  const navTab = tab === 'bagian' ? 'kondisi' : tab === 'admin' ? 'profil' : tab;
   $$('.tab').forEach(b => {
     const active = b.dataset.tab === navTab;
     b.classList.toggle('active', active);
